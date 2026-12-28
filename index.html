@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<script>window.earlyMusic=new Audio('media/simsimiya.mp3');earlyMusic.preload='auto';</script>
 <link rel="preload" href="fonts/thmanyahsans-Bold.otf" as="font" type="font/otf" crossorigin>
 <link rel="preload" href="fonts/thmanyahsans-Light.otf" as="font" type="font/otf" crossorigin>
 <link rel="preload" href="fonts/thmanyahsans-Medium.otf" as="font" type="font/otf" crossorigin>
@@ -128,7 +129,7 @@ const A='assets/';
 function crop(name,refW,[x,y,w,h],[bx,by,bw,bh],fit='contain'){
   const s=fit==='cover'?Math.max(bw/w,bh/h):Math.min(bw/w,bh/h);
   const W=fit==='cover'?bw:w*s, H=fit==='cover'?bh:h*s;
-  return `<div class="crop" style="left:${bx+(bw-W)/2}px;top:${by+(bh-H)/2}px;width:${W}px;height:${H}px"><img src="${A}${name}.png" style="width:${refW*s}px;left:${-x*s+(W-w*s)/2}px;top:${-y*s+(H-h*s)/2}px"></div>`;
+  return `<div class="crop" style="left:${bx+(bw-W)/2}px;top:${by+(bh-H)/2}px;width:${W}px;height:${H}px"><img loading="lazy" decoding="async" src="${A}${name}.webp" style="width:${refW*s}px;left:${-x*s+(W-w*s)/2}px;top:${-y*s+(H-h*s)/2}px"></div>`;
 }
 const P=n=>'print-'+String(n).padStart(2,'0');
 const slides=[];
@@ -341,7 +342,7 @@ addEventListener('click',e=>{
   }
 });
 /* media: files are optional, the site works without them */
-const music=new Audio('media/simsimiya.mp3');music.loop=true;music.volume=.6;
+const music=window.earlyMusic;music.loop=true;music.volume=.6;
 let hasMusic=false;
 document.body.insertAdjacentHTML('beforeend','<div id="enter"><b>بورسعيد</b><button>ادخل</button></div><button id="snd"></button>');
 const snd=document.getElementById('snd'),label=()=>snd.textContent=music.paused?'♪ شغّل السمسمية':'♪ وقّف الصوت';
