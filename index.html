@@ -6,7 +6,6 @@
 <link rel="preload" href="fonts/thmanyahsans-Medium.otf" as="font" type="font/otf" crossorigin>
 <link rel="preload" href="fonts/thmanyahsans-Regular.otf" as="font" type="font/otf" crossorigin>
 <link rel="preload" href="fonts/thmanyahserifdisplay-Black.otf" as="font" type="font/otf" crossorigin>
-<link rel="preconnect" href="https://www.youtube.com">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>خط بورسعيد — مشروع التايبوجرافي</title>
 <style>
@@ -352,37 +351,7 @@ snd.onclick=()=>music.paused?music.play():music.pause();
 // browsers only allow sound after a click, so the entry button starts it
 document.querySelector('#enter button').onclick=()=>{music.play().catch(()=>{});document.getElementById('enter').classList.add('gone')};
 document.querySelector('#enter button').focus();
-/* youtube: the song plays in YouTube's own player, which has to stay visible. A local media/simsimiya.mp3 takes over if present */
-const YT='fVhv3oXmSJI';
-// the player loads muted with the page, so entering only has to turn the sound on
-const player=document.createElement('iframe');
-Object.assign(player,{title:'آه يا لاللي - سمسمية',allow:'autoplay; encrypted-media',referrerPolicy:'strict-origin-when-cross-origin',src:`https://www.youtube.com/embed/${YT}?autoplay=1&mute=1&loop=1&playlist=${YT}&enablejsapi=1&playsinline=1`});
-player.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;pointer-events:none';
-document.body.append(player);
-let wanted=false,ready=false;
-const tell=(msg)=>player.contentWindow?.postMessage(JSON.stringify(msg),'https://www.youtube.com');
-const cmd=(func,...args)=>tell({event:'command',func,args});
-const songLabel=()=>snd.textContent=wanted?'♪ وقّف السمسمية':'♪ شغّل السمسمية';
-function start(){cmd('unMute');cmd('setVolume',70);cmd('playVideo')}
-const knock=setInterval(()=>ready?clearInterval(knock):tell({event:'listening'}),250);
-addEventListener('message',e=>{
-  if(ready||e.source!==player.contentWindow)return;
-  ready=true;
-  if(wanted)start();
-});
-function song(){
-  wanted=!wanted;
-  if(ready)wanted?(cmd('unMute'),cmd('playVideo')):cmd('pauseVideo');
-  songLabel();
-}
-document.querySelector('#enter button').onclick=()=>{
-  if(hasMusic)music.play().catch(()=>{});else{wanted=true;if(ready)start();songLabel();}
-  document.getElementById('enter').classList.add('gone');
-};
-snd.style.display='block';songLabel();
-snd.onclick=()=>hasMusic?(music.paused?music.play():music.pause()):song();
-music.oncanplay=()=>{hasMusic=true;label()};
-
+snd.style.display='block';label();
 </script>
 </body>
 </html>
