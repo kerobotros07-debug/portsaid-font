@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>معرض خط بورسعيد VR</title>
+<style>
+@font-face{font-family:'TS';src:url('../fonts/thmanyahsans-Medium.otf')}
+@font-face{font-family:'TD';src:url('../fonts/thmanyahserifdisplay-Black.otf')}
+html,body{margin:0;height:100%;overflow:hidden;background:#050503;color:#F2EDE8;font-family:'TS',sans-serif}
+canvas{display:block;touch-action:none}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#050503;text-align:center;padding:20px;z-index:2;overflow:auto}
+#start h1{font:900 clamp(34px,9vw,72px) 'TD',serif;color:#EC0873;margin:0}
+#start p{margin:0 0 8px;max-width:30em;line-height:1.7}
+button{font:inherit;font-size:19px;border:2px solid #EC0873;background:#EC0873;color:#fff;border-radius:40px;padding:12px 28px;cursor:pointer;min-width:250px}
+button.alt{background:transparent}
+#exit{position:fixed;top:8px;left:50%;transform:translateX(-50%);min-width:0;padding:2px 14px;font-size:14px;opacity:.55;display:none;z-index:1}
+</style>
+</head>
+<body>
+<div id="start">
+  <h1>معرض خط بورسعيد</h1>
+  <p>بص على الدايرة البينك في الأرض ثانيتين علشان تروح لها.<br>ولو على الكمبيوتر: اسحب بالماوس، وامشي بالأسهم.</p>
+  <button id="goVR">ادخل بالنضارة (موبايل)</button>
+  <button id="goFlat" class="alt">ادخل على الشاشة</button>
+  <button id="goXR" class="alt" hidden>نضارة VR مستقلة</button>
+</div>
+<button id="exit">خروج</button>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const $=id=>document.getElementById(id);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.xr.enabled=true;
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x050503);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,60);
+const rig=new THREE.Group();rig.add(camera);scene.add(rig);
+camera.position.y=1.6;rig.position.z=2.2;
+const stereo=new THREE.StereoCamera();stereo.eyeSep=.064;
+
+const PINK=0xEC0873,IVORY=0xF2EDE8;
+const flat=o=>new THREE.MeshBasicMaterial(o);
+function plane(w,h,mat,x,y,z,ry=0){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
+  m.position.set(x,y,z);m.rotation.y=ry;scene.add(m);return m;
+}
+/* room: 10 x 10 m, 4.2 m high */
+plane(10,4.2,flat({color:0x0b0b09}),0,2.1,-5);
+plane(10,4.2,flat({color:0x0b0b09}),0,2.1,5,Math.PI);
+plane(10,4.2,flat({color:0x121210}),-5,2.1,0,Math.PI/2);
+plane(10,4.2,flat({color:0x121210}),5,2.1,0,-Math.PI/2);
+plane(10,10,flat({color:0x171714}),0,0,0).rotation.x=-Math.PI/2;
+plane(10,10,flat({color:0x050503}),0,4.2,0).rotation.x=Math.PI/2;
+const grid=new THREE.GridHelper(10,20,0x4a1030,0x29121d);grid.position.y=.005;scene.add(grid);
+for(const [x,z,ry] of [[0,-4.99,0],[0,4.99,Math.PI],[-4.99,0,Math.PI/2],[4.99,0,-Math.PI/2]]){
+  plane(10,.06,flat({color:PINK}),x,.12,z,ry);
+}
+
+/* lettering drawn on a canvas so the Arabic keeps its shaping */
+async function label(lines,w,h,x,y,z,ry=0){
+  await Promise.all([document.fonts.load("900 100px TD"),document.fonts.load("100px TS")]).catch(()=>{});
+  const c=document.createElement('canvas');c.width=1536;c.height=Math.round(1536*h/w);
+  const g=c.getContext('2d');g.direction='rtl';g.textAlign='center';g.textBaseline='middle';
+  const total=lines.reduce((s,l)=>s+l.size*1.45,0);let top=(c.height-total)/2;
+  for(const l of lines){g.font=`${l.size}px ${l.font||'TS'}, sans-serif`;g.fillStyle=l.color||'#F2EDE8';g.fillText(l.text,c.width/2,top+l.size*.72);top+=l.size*1.45;}
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+  plane(w,h,flat({map:t,transparent:true}),x,y,z,ry);
+}
+label([{text:'خط بورسعيد',size:190,font:'TD',color:'#EC0873'}],4,.75,0,3.65,-4.97);
+label([{text:'خط بورسعيد',size:250,font:'TD',color:'#EC0873'},{text:'خط عربي للعناوين',size:90},{text:'كيرلس بطرس داود',size:90}],6,3,0,2.1,4.97,Math.PI);
+
+/* posters: three on each side wall */
+const loader=new THREE.TextureLoader();
+const PH=2.2,PW=PH*924/1308;
+[1,2,3,4,5,6].forEach(n=>{
+  const left=n<=3,i=(n-1)%3,z=left?2.6-i*2.6:-2.6+i*2.6,x=left?-4.97:4.97,ry=left?Math.PI/2:-Math.PI/2;
+  plane(PW+.1,PH+.1,flat({color:IVORY}),x+(left?-.005:.005),1.9,z,ry);
+  const mat=flat({color:0x222222});
+  plane(PW,PH,mat,x+(left?.005:-.005),1.9,z,ry);
+  loader.load(`../assets/poster-0${n}.webp`,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;mat.map=t;mat.color.set(0xffffff);mat.needsUpdate=true;});
+});
+
+/* the animated poster */
+const video=document.createElement('video');
+Object.assign(video,{src:'available.mp4',loop:true,muted:true,playsInline:true,preload:'auto'});
+video.setAttribute('webkit-playsinline','');
+const vt=new THREE.VideoTexture(video);vt.colorSpace=THREE.SRGBColorSpace;
+plane(2.5,3.1,flat({color:PINK}),0,1.72,-4.985);
+plane(2.4,3,flat({map:vt}),0,1.72,-4.97);
+const music=new Audio('../media/simsimiya.mp3');music.loop=true;music.volume=.6;
+
+/* floor spots: look at one (or click it) to move there */
+const spots=[];
+function spot(x,z){
+  const m=new THREE.Mesh(new THREE.CircleGeometry(.32,40),flat({color:PINK,transparent:true,opacity:.55}));
+  m.rotation.x=-Math.PI/2;m.position.set(x,.02,z);scene.add(m);spots.push(m);
+}
+spot(0,2.2);spot(0,0);spot(0,-2);
+for(const z of [2.6,0,-2.6]){spot(-2.8,z);spot(2.8,z);}
+
+const ring=new THREE.Mesh(new THREE.RingGeometry(.012,.018,32),flat({color:IVORY,depthTest:false,transparent:true}));
+ring.position.z=-1;ring.renderOrder=9;camera.add(ring);
+const fade=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),flat({color:0x000000,side:THREE.BackSide,transparent:true,opacity:0,depthTest:false}));
+fade.renderOrder=8;camera.add(fade);
+
+const ray=new THREE.Raycaster(),eye=new THREE.Vector3(),dir=new THREE.Vector3(),centre=new THREE.Vector2();
+let looked=null,dwell=0,move=null;
+function goTo(s){if(!move)move={t:0,x:s.position.x,z:s.position.z,done:false};looked=null;dwell=0;}
+
+/* looking around */
+let mode=null,yaw=0,pitch=0,drag=null,gyro=null,heading=null;
+addEventListener('deviceorientation',e=>{if(e.alpha!==null)gyro=e;});
+const eu=new THREE.Euler(),q=new THREE.Quaternion(),flip=new THREE.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2),spin=new THREE.Quaternion(),turn=new THREE.Quaternion();
+const Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1);
+function look(){
+  if(renderer.xr.isPresenting)return;
+  if(gyro&&mode){
+    const r=THREE.MathUtils.degToRad;
+    eu.set(r(gyro.beta),r(gyro.alpha),-r(gyro.gamma),'YXZ');
+    q.setFromEuler(eu).multiply(flip).multiply(spin.setFromAxisAngle(Z,-r(screen.orientation?.angle??window.orientation??0)));
+    if(heading===null)heading=new THREE.Euler().setFromQuaternion(q,'YXZ').y;
+    camera.quaternion.copy(turn.setFromAxisAngle(Y,yaw-heading)).multiply(q);
+  }else camera.rotation.set(pitch,yaw,0,'YXZ');
+}
+const el=renderer.domElement;
+el.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,moved:0};});
+addEventListener('pointerup',e=>{
+  if(drag&&drag.moved<6&&mode==='flat'){
+    centre.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);
+    ray.setFromCamera(centre,camera);const h=ray.intersectObjects(spots)[0];if(h)goTo(h.object);
+  }
+  drag=null;
+});
+addEventListener('pointermove',e=>{
+  if(!drag||mode!=='flat')return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
+  yaw+=dx*.004;pitch=Math.max(-1.3,Math.min(1.3,pitch+dy*.004));
+});
+const keys={};
+addEventListener('keydown',e=>keys[e.code]=true);addEventListener('keyup',e=>keys[e.code]=false);
+function walk(dt){
+  const f=(keys.ArrowUp||keys.KeyW?1:0)-(keys.ArrowDown||keys.KeyS?1:0);
+  const s=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
+  if(!f&&!s)return;
+  camera.getWorldDirection(dir);dir.y=0;dir.normalize();
+  rig.position.x=THREE.MathUtils.clamp(rig.position.x+(dir.x*f-dir.z*s)*dt*2,-4.2,4.2);
+  rig.position.z=THREE.MathUtils.clamp(rig.position.z+(dir.z*f+dir.x*s)*dt*2,-4.2,4.2);
+}
+
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),.1);
+  look();if(mode==='flat')walk(dt);
+  if(move){
+    move.t+=dt*2.5;
+    if(move.t>=1&&!move.done){rig.position.x=move.x;rig.position.z=move.z;move.done=true;}
+    fade.material.opacity=Math.max(0,1-Math.abs(move.t-1));
+    if(move.t>=2){move=null;fade.material.opacity=0;}
+  }
+  /* gaze: only in the headset modes */
+  if((mode==='box'||mode==='xr')&&!move){
+    camera.getWorldPosition(eye);camera.getWorldDirection(dir);ray.set(eye,dir);
+    const h=ray.intersectObjects(spots)[0];
+    const s=h&&Math.hypot(h.object.position.x-rig.position.x,h.object.position.z-rig.position.z)>.5?h.object:null;
+    if(s!==looked){looked=s;dwell=0;}else if(s){dwell+=dt;if(dwell>1.6)goTo(s);}
+  }
+  ring.scale.setScalar(1+Math.min(dwell,1.6));
+  for(const s of spots)s.material.opacity=s===looked?.95:.55;
+
+  if(mode==='box'&&!renderer.xr.isPresenting){
+    const W=innerWidth,H=innerHeight;
+    scene.updateMatrixWorld();stereo.aspect=.5;stereo.update(camera);
+    renderer.setScissorTest(true);
+    renderer.setViewport(0,0,W/2,H);renderer.setScissor(0,0,W/2,H);renderer.render(scene,stereo.cameraL);
+    renderer.setViewport(W/2,0,W/2,H);renderer.setScissor(W/2,0,W/2,H);renderer.render(scene,stereo.cameraR);
+    renderer.setScissorTest(false);
+  }else renderer.render(scene,camera);
+});
+addEventListener('resize',()=>{
+  if(renderer.xr.isPresenting)return;
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setViewport(0,0,innerWidth,innerHeight);renderer.setSize(innerWidth,innerHeight);
+});
+
+function enter(next){
+  mode=next;yaw=0;pitch=0;heading=null;
+  ring.visible=next!=='flat';
+  $('start').style.display='none';$('exit').style.display=next==='xr'?'none':'block';
+  video.play().catch(()=>{});music.play().catch(()=>{});
+}
+/* iPhone asks before it gives a page the motion sensor */
+const askMotion=()=>window.DeviceOrientationEvent?.requestPermission?.().catch(()=>{});
+$('goVR').onclick=()=>{
+  askMotion();enter('box');
+  document.documentElement.requestFullscreen?.().then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{});
+  navigator.wakeLock?.request('screen').catch(()=>{});
+};
+$('goFlat').onclick=()=>{askMotion();enter('flat');};
+$('exit').onclick=()=>{mode=null;music.pause();video.pause();$('start').style.display='flex';$('exit').style.display='none';if(document.fullscreenElement)document.exitFullscreen();};
+navigator.xr?.isSessionSupported('immersive-vr').then(ok=>{$('goXR').hidden=!ok;});
+$('goXR').onclick=async()=>{
+  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
+  await renderer.xr.setSession(session);
+  camera.position.set(0,0,0);enter('xr');
+  session.addEventListener('end',()=>{camera.position.set(0,1.6,0);mode=null;music.pause();$('start').style.display='flex';});
+};
+</script>
+</body>
+</html>
